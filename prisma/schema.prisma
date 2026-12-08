@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  password      String?
+  bio           String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions       Session[]
+  accounts       Account[]
+  studyRecords   StudyRecord[]
+  notifications  Notification[]
+  todos          Todo[]
+  posts          Post[]
+  postImages     PostImage[]
+  postLikes      PostLike[]
+  postComments   PostComment[]
+  following      Follow[]          @relation("UserFollowing")
+  followers      Follow[]          @relation("UserFollowers")
+  wallet         UserWallet?
+  coinLedger     CoinLedger[]
+  tomatoStyles   UserTomatoStyle[]
+  weeklyTomatoes WeeklyTomato[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id           String   @id @default(cuid())
+  userId       String
+  providerId   String
+  accountId    String
+  provider     String   @default("credential")
+  password     String?
+  accessToken  String?
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Todo {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completed])
+  @@index([userId, createdAt])
+  @@map("todo")
+}
+
+model StudyRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  date         DateTime
+  totalMinutes Float    @default(0)
+  subject      String?
+  sessionKey   String?  @map("checkinId")
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("studyrecord")
+}
+
+model AvatarChange {
+  id        String   @id @default(cuid())
+  userId    String
+  image     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("avatarchange")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   @default("reminder")
+  title     String
+  content   String
+  read      Boolean  @default(false)
+  actionUrl String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+  @@index([userId, type])
+  @@map("notification")
+}
+
+model Post {
+  id         String   @id @default(cuid())
+  userId     String
+  content    String
+  visibility String   @default("public")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images   PostImage[]
+  likes    PostLike[]
+  comments PostComment[]
+
+  @@index([createdAt])
+  @@index([visibility, createdAt])
+  @@index([userId, createdAt])
+  @@map("post")
+}
+
+model PostImage {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  url       String
+  position  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, position])
+  @@index([userId, createdAt])
+  @@map("postimage")
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("postlike")
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  replyToId String?
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replyTo PostComment?  @relation("CommentReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies PostComment[] @relation("CommentReplies")
+
+  @@index([postId, createdAt])
+  @@index([userId, createdAt])
+  @@index([replyToId])
+  @@map("postcomment")
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@map("follow")
+}
+
+model UserWallet {
+  userId        String   @id
+  coins         Int      @default(0)
+  activeStyleId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeStyle TomatoStyle? @relation(fields: [activeStyleId], references: [id], onDelete: SetNull)
+
+  @@map("userwallet")
+}
+
+model CoinLedger {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  reason    String
+  refId     String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("coinledger")
+}
+
+model TomatoStyle {
+  id          String   @id
+  name        String
+  description String?
+  price       Int      @default(0)
+  emoji       String   @default("🍅")
+  color       String   @default("#ef4444")
+  accent      String   @default("#f97316")
+  createdAt   DateTime @default(now())
+
+  owners  UserTomatoStyle[]
+  wallets UserWallet[]
+
+  @@map("tomatostyle")
+}
+
+model UserTomatoStyle {
+  userId     String
+  styleId    String
+  unlockedAt DateTime @default(now())
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  style TomatoStyle @relation(fields: [styleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, styleId])
+  @@map("usertomatostyle")
+}
+
+model WeeklyTomato {
+  id          String   @id @default(cuid())
+  userId      String
+  weekStart   DateTime
+  tomatoCount Int      @default(0)
+  minutes     Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@index([userId, weekStart])
+  @@map("weeklytomato")
+}
