@@ -13,6 +13,7 @@
 - 演示地址：[https://tomato-time-omega.vercel.app](https://tomato-time-omega.vercel.app)
 - 推荐使用最新版 Chrome、Edge 或 Safari 浏览器访问。
 - Neon 数据库空闲时会自动休眠，首次访问可能需要等待数秒完成冷启动。
+- 作者狗头保命声明，不是专业人士，当前阶段并不完善，只图一乐。谢谢大家。
 
 ## 项目介绍
 
